@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.5.0 - 2026-12-03
+
+**Upgrading:** `sudo s3bucketferry upgrade` (from 0.3.10 or later). Nothing
+else to do: profiles, jobs and certificates are kept, and `--src`/`--dst`
+work as before.
+
+- **Setup wizard, in the web interface and on the command line.** It sets up
+  one bucket pair: the source connection (a saved profile, or a new one with
+  the suggested key variable names `SOURCE_ACCESS_KEY` / `SOURCE_SECRET_KEY`
+  and, for HTTPS, the customer's CA certificate), a test of the connection
+  with the list of buckets, the source bucket, the same for the target, and a
+  name. A target bucket that does not exist is created (full access, and a key
+  allowed to create buckets; the message says what to change on Garage or
+  Versity when it isn't). When a profile's keys are not in the keys file yet,
+  it shows the lines to add instead of failing to connect, and continues once
+  they are there; no restart. Run it again for every new pair: **Set up
+  another bucket pair** keeps the two profiles. Web: **Migration > Setup
+  wizard**. Command line: `s3bucketferry wizard` (Enter takes the suggested
+  value, `q` stops).
+- **Saved migrations.** The wizard saves each pair under a name
+  (`migrations.json` in the state folder; no keys). **Migration > Saved
+  migrations** lists them with their last job and a button for every step,
+  filled in. Every task form has a **Saved migration** list that fills in the
+  source and target. On the command line every task takes `--migration NAME`
+  instead of `--src` and `--dst`; `migration list | show | add | remove`
+  manages them.
+- **Batch: several bucket pairs at once.** `batch run --migrations a,b,c`
+  (or `--all`, or `--file pairs.txt`) runs one step (`--task scan`, `migrate`,
+  `verify`, `cutover` or `certificate`) for every pair, `--parallel N` at a
+  time (default 2, at most 32), with the same options for each (checked before
+  anything starts). Each pair is its own job, with its own log, report and
+  certificate; a failed pair doesn't stop the others; Ctrl+C or Stop skips the
+  pairs not started yet. The batch ends with a summary per pair and is kept
+  (`batch list`, `batch show ID`). Web: **Migration > Batch** (or tick pairs
+  on Saved migrations); the batch page refreshes while it runs, and offers the
+  next step for all its pairs (Migrate these for real, Verify these, Cutover
+  these, or Run the same batch again after a failure). Running now shows the
+  batch with its counts, and each running pair with its batch number. Two
+  pairs with the same target can't be in one batch.
+- **`bucket check | create profile:bucket [--json]`**: whether a bucket exists,
+  and creating one.
+- Job records and `job show` name the saved migration and the batch a job ran
+  for.
+- Fixed: two jobs started at the same moment (for example two tasks started
+  together in the web interface) could be given the same job number. Job
+  numbers are now claimed when the job starts.
+- Fixed: a task's status cell showing "running" in the Activity table took the
+  style of the Running now bar.
+- User guide: new sections 8.1 (setup wizard), 8.2 (saved migrations), 8.13
+  (batch), 9.1 (wizard and `--migration` on the command line) and 9.8 (batch
+  on the command line); the other parts of sections 8 and 9 renumbered; menus,
+  access levels, state folder, upgrade note, troubleshooting and glossary
+  updated; new screenshots. Help page updated to match.
+- Tests: saved migrations and `--migration`, batch options and their checks,
+  a batch of three pairs with a failure and the parallel limit, the
+  command-line wizard (new profiles, a bucket created), the web wizard (a key
+  refused, missing keys, a bucket created, read-write limits), the batch form
+  and page, unique job numbers under load; the integration test runs the
+  wizard with piped answers, `--migration` and batches against real rclone.
+
 ## 0.4.2 - 2026-11-26
 
 - **The migration tasks are connected steps.** The task tabs are numbered

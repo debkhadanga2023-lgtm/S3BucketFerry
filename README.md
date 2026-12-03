@@ -82,8 +82,14 @@ are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
+- **Setup wizard** in the web interface and on the command line: source and
+  target connections, a test of each, the buckets from a list (a missing
+  target bucket created), saved by name.
 - **Guided workflow:** scan, dry run, copy, incremental passes while the source
-  is still in use, and a one-step cutover.
+  is still in use, and a one-step cutover, with the next step offered after
+  each one.
+- **Batch:** run a step for many bucket pairs, a few at a time, with an
+  overall summary.
 - **Verification built in:** every copy is checked by checksum, and the cutover
   compares both buckets in full.
 - **Migration certificate** (HTML, text, JSON) with per-object results and

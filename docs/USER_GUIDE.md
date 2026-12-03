@@ -1,6 +1,6 @@
 # S3BucketFerry User Guide
 
-Version 0.4.2
+Version 0.5.0
 
 S3BucketFerry ("S3 Bucket Ferry") copies buckets from one S3-compatible storage
 system to another, checks every object, and issues a migration certificate at
@@ -328,6 +328,13 @@ recognise. This guide uses `source-s3` and `target-s3`.
 
 To copy between two buckets on the **same** storage system, one profile is
 enough: use it as both source and target.
+
+> **The quickest way: the setup wizard.** It creates the two profiles with
+> you, tests each one, lists the buckets, creates the target bucket if needed
+> and saves the pair under a name. In the web interface: **Migration > Setup
+> wizard** (section 8.1). On the command line: `s3bucketferry wizard`
+> (section 9.1). This section explains what the profile fields mean, and how
+> to add or edit profiles by hand.
 
 > **Important: the key fields take a variable NAME, never the key itself.**
 > Type `SOURCE_ACCESS_KEY`, not `AKIA...` or the real secret. The real keys go
@@ -1072,7 +1079,7 @@ any Linux or Windows account with the same name.
 | Menu | Pages |
 |---|---|
 | **Overview** | **Dashboard**: profile count, running tasks, job count, latest certificate, recent tasks and jobs. |
-| **Migration** | **Scan**, **Migrate**, **Verify**, **Cutover**, **Certificate**, **Cleanup**: one page per task. |
+| **Migration** | **Setup wizard**: set up a bucket pair step by step. **Saved migrations**: your bucket pairs, with a link to every step. **Scan**, **Migrate**, **Verify**, **Cutover**, **Certificate**: one page per task. **Batch**: one step for several bucket pairs at once. **Cleanup**. |
 | **History** | **Activity**: every task started from the web interface, with its live output. **Jobs and reports**: every job, including those started from the command line. **Certificates**. |
 | **Settings** | **Connection profiles**, **Notifications**, **Users and access**, **My account**. |
 | **Support** | **Help**: a short reference for every page. **User guide**: this guide, with all its screenshots, in a new browser tab. |
@@ -1130,7 +1137,78 @@ listed too, marked **CLI**, and open their job page. The number beside
 
 ![Running now on the Verify page, and the numbered steps carrying the buckets](images/42-running-and-steps.png)
 
-### 8.1 Scan the source
+### 8.1 Set up a bucket pair with the setup wizard
+
+**Migration > Setup wizard** (or **Setup wizard: add a bucket pair** on the
+dashboard). It takes you through five steps, and you can go back to any
+finished step by selecting it at the top:
+
+1. **Source connection.** Choose a saved profile, or create one: name,
+   endpoint, provider, region, the NAMES of the key variables (suggested:
+   `SOURCE_ACCESS_KEY` and `SOURCE_SECRET_KEY`) and, for HTTPS with the
+   customer's own certificate authority, the CA certificate (section 5).
+2. **Source bucket.** The wizard tests the connection and lists the buckets
+   the key can see. Choose one, or type it (add `/prefix` for part of a
+   bucket).
+3. **Target connection.** As step 1, with `TARGET_ACCESS_KEY` and
+   `TARGET_SECRET_KEY` suggested.
+4. **Target bucket.** Choose an existing bucket, or type a new name.
+5. **Name and save.** Check the pair, give it a name (one is suggested, such
+   as `finance-to-finance-2026`), and select **Save the migration**. If the
+   target bucket does not exist yet, **Create the bucket now** is ticked.
+
+![Step 1: choose a saved profile, or create one](images/44-wizard-profile.png)
+
+![Step 2: the connection is tested and the buckets are listed](images/45-wizard-bucket.png)
+
+If a profile's key variables are not in the keys file yet, the bucket step
+says which lines to add to which file instead of failing to connect. Add them
+on the server and select **Try again**: no restart is needed.
+
+![The keys of the new target profile are not in the keys file yet](images/46-wizard-keys.png)
+
+If the connection fails, the step shows the storage's error and a hint (for
+example `wrong region: set the profile's Region to garage`), with **Try
+again** and **Change the profile**.
+
+![Step 5: the target bucket does not exist, so the wizard offers to create it](images/47-wizard-review.png)
+
+When it is saved, the last page offers the five steps for this pair, starting
+with the scan, plus **Set up another bucket pair** (which keeps the two
+profiles selected, so the next pair takes a few clicks) and **Add to a
+batch**.
+
+![The migration is saved: the next steps, or another bucket pair](images/48-wizard-done.png)
+
+Who can do what: anyone with read-write access can run the wizard with saved
+profiles. Creating or changing a profile, and creating a bucket, need full
+access. Creating a bucket also needs a key that is allowed to: on Garage, run
+`garage key allow --create-bucket <key id>` (or create the bucket with
+`garage bucket create` and allow the key on it); on Versity, the user needs
+the admin or userplus role. Otherwise create the bucket on the storage and
+choose it from the list.
+
+### 8.2 Saved migrations
+
+**Migration > Saved migrations** lists every saved pair with its last job and
+a button for each step (**1 Scan the source**, **2 Migrate (dry run)**, **3
+Verify**, **4 Cutover (dry run)**, **5 Certificate**). Each opens the task
+with the source and target filled in. Tick several and select **Run the
+ticked ones as a batch** (section 8.13). **Remove a saved migration** forgets
+the pair only: buckets, jobs, reports and certificates stay.
+
+![Saved migrations, with the last job and the steps of each](images/49-migrations.png)
+
+Every task form also has a **Saved migration** list at the top: choosing one
+fills in the source and target (and lists their buckets).
+
+![The Migrate form, filled in from a saved migration](images/50-task-saved-migration.png)
+
+A saved migration holds only the two locations and a name, never keys. It is
+kept in `migrations.json` in the state folder (section 14), and the command
+line uses the same pairs (`--migration NAME`, section 9).
+
+### 8.3 Scan the source
 
 **Migration > Scan**. Choose the source profile. The page then lists the
 buckets that profile can see: choose one, or type the bucket name in the box
@@ -1153,7 +1231,7 @@ it has finished, its page shows **Next step: Migrate this bucket**. It opens
 
 ![A finished scan: object count and size, and Next step: Migrate this bucket](images/40-scan-migrate-button.png)
 
-### 8.2 Dry run
+### 8.4 Dry run
 
 **Migration > Migrate** (or **2 Migrate**, or **Migrate this bucket** after the
 scan). Fill in the form and leave **Dry run** ticked:
@@ -1167,7 +1245,7 @@ scan). Fill in the form and leave **Dry run** ticked:
 3. **Dry run**: ticked by default. Nothing is changed while it is ticked.
 4. **Preserve object metadata**: keeps each object's content type and custom
    metadata. Recommended.
-5. **Advanced options**: speed, bandwidth and other settings (see 8.3).
+5. **Advanced options**: speed, bandwidth and other settings (see 8.5).
 6. **Start migration**.
 
 The task opens under **Activity**. When it finishes, select **Open job** to see
@@ -1179,7 +1257,7 @@ The plan comes from rclone's own dry run, so it shows exactly what a real run
 would do. **Download the full plan (CSV)** gives the complete list for a
 spreadsheet.
 
-### 8.3 Advanced options
+### 8.5 Advanced options
 
 ![Advanced options of the Migrate page](images/09-migrate-advanced.png)
 
@@ -1197,7 +1275,7 @@ spreadsheet.
 | Mirror deletes | Also **delete** target objects that aren't in the source. A real run needs the confirmation box ticked too. |
 | Compress job logs and reports | Change when S3BucketFerry gzips its own log and report files (default: jobs above 10,000 objects). Bucket data is never compressed. |
 
-### 8.4 First copy
+### 8.6 First copy
 
 After the dry run, select **Next step: Run the migration for real**. It opens
 **Migrate** with the same source, target and settings, and **Dry run**
@@ -1224,7 +1302,7 @@ first)** and **Migrate again**:
 the target, and **Resume** on the job's page continues where it stopped (see
 [Stop and resume](#stop-and-resume) in section 10).
 
-### 8.5 Incremental passes
+### 8.7 Incremental passes
 
 While users keep working on the source, run **Migrate** again as often as you
 like. Each pass compares every object by size and checksum and copies only
@@ -1232,7 +1310,7 @@ what is new or changed:
 
 ![An incremental pass: 21 objects copied, 643 already up to date](images/19b-incremental-output.png)
 
-### 8.6 Verify (optional)
+### 8.8 Verify (optional)
 
 **Migration > Verify** compares both buckets object by object without copying
 anything. It reports objects missing on the target, extra on the target, and
@@ -1246,7 +1324,7 @@ Tick **Full content check** to download and compare both copies byte by byte.
 It is slow, but it also covers large objects uploaded in parts, which often
 have no comparable checksum.
 
-### 8.7 Preview the cutover
+### 8.9 Preview the cutover
 
 When you are ready to switch over, **stop all writes to the source bucket**.
 Then open **Migration > Cutover** (or **Next step: Cutover (dry run first)**
@@ -1259,7 +1337,7 @@ because nothing is deleted.
 
 ![Cutover dry-run plan: one object would be deleted](images/23-cutover-dry-run-plan.png)
 
-### 8.8 Cutover
+### 8.10 Cutover
 
 Select **Next step: Run the cutover for real** on the dry run's page (or open
 **Cutover** again and untick **Dry run**). If you use Mirror deletes, tick **I
@@ -1273,7 +1351,7 @@ the migration certificate:
 
 ![Cutover output ending with the certificate result](images/25-cutover-output.png)
 
-### 8.9 The migration certificate
+### 8.11 The migration certificate
 
 **History > Certificates** lists every certificate. Open the HTML file to read,
 print or send it:
@@ -1287,12 +1365,49 @@ digests of both bucket listings. Each certificate comes with a `.sha256` file:
 haven't been changed since. The certificate states what it doesn't cover, such
 as older object versions and bucket settings.
 
-### 8.10 Cleanup (optional)
+### 8.12 Cleanup (optional)
 
 Large objects are uploaded in parts. If an upload is interrupted, its parts can
 stay on the bucket and use space without being visible as objects. **Cleanup**
 lists these unfinished uploads. Untick **Only list** to remove those older than
 the age you give (default 24 hours). Cleanup never touches complete objects.
+
+### 8.13 Batch: several bucket pairs at once
+
+**Migration > Batch** runs one step (scan, migrate, verify, cutover or
+certificate) for several saved migrations. Tick the pairs, choose the step and
+how many pairs run at a time, and the options for every pair (dry run,
+workers, transfers, bandwidth limit, metadata and so on; options that don't
+apply to the chosen step are ignored). Select **Start the batch**.
+
+![The Batch form: three pairs, a dry run, three at a time](images/51-batch-form.png)
+
+Each pair runs as its own job, exactly as if you had started it alone, with
+its own log, report and certificate. The others wait and start as pairs
+finish. The batch page shows every pair with its status, its job and a
+one-line result, refreshes itself while the batch runs, and offers the next
+step for all the pairs when it ends, for example **Migrate these for real**
+after a dry run, then **Verify these** and **Cutover these (dry run)**. If a
+pair failed or the batch was stopped, **Run the same batch again** comes
+first: Migrate copies only what is still missing.
+
+![A finished batch: every pair, its job and result, and the next step for all of them](images/52-batch-view.png)
+
+Things to know:
+
+- **Speed.** Total parallel copies = pairs at a time × workers × transfers.
+  Two or three pairs at a time with the default settings is a good start;
+  raise one number at a time while watching the storage and the network. A
+  bandwidth limit applies to each worker of each pair.
+- **Stop.** Open the batch's task under **Activity** (or select it in
+  **Running now**) and select **Stop**: pairs not started yet are skipped,
+  running ones are stopped. A stopped migrate job can be resumed (section 10),
+  or run the batch again.
+- **One target, one pair.** Two pairs with the same target bucket can't be in
+  one batch, because they would overwrite each other's work.
+- **Mirror deletes** is not offered for batches: run it per migration.
+- **Running now** shows the batch, with a count such as `2 succeeded, 1
+  running`, and each running pair marked with its batch number.
 
 ## 9. Migrate with the command line
 
@@ -1300,7 +1415,62 @@ The command line does exactly what the web interface does, and its jobs appear
 in the web interface too, as long as both use the same state folder. Run
 `s3bucketferry <command> -h` for every option of a command.
 
-### 9.1 Scan
+### 9.1 Set up a bucket pair with the wizard
+
+```bash
+s3bucketferry wizard
+```
+
+The wizard asks one question at a time: the source profile (choose a saved
+one by number, or `n` for a new one), the source bucket, the target profile
+and the target bucket, then a name. It tests each connection by listing the
+buckets, offers to create a target bucket that does not exist, and saves the
+pair. Press Enter to take the value in `[brackets]`; type `q` to stop. Keys
+are never typed: if a profile's key variables are not set, it shows the lines
+to add to the keys file and waits. The wizard reads the keys file
+(`S3BF_KEYS_FILE`, the web interface service's keys file, or
+`~/.config/s3bf-keys.env`) for variables not already set in the shell.
+
+```text
+== Step 4 of 4: target bucket ==
+Connecting to target ...
+  Connected. 1 bucket(s) visible.
+  1) archive
+Target bucket (number, an existing name, or a new name to create it): finance-2026
+  Bucket "finance-2026" does not exist on target. Create it now? (Y/n):
+  Created bucket target:finance-2026.
+
+== Save ==
+Source: source:finance
+Target: target:finance-2026
+Name for this migration [finance-to-finance-2026]:
+Saved migration "finance-to-finance-2026": source:finance -> target:finance-2026
+```
+
+At the end it offers a scan, and another bucket pair (the profiles you just
+used are the defaults, so each further pair is a few key presses). Run it
+again whenever you have a new bucket pair.
+
+Every task then takes `--migration NAME` instead of `--src` and `--dst`:
+
+```bash
+s3bucketferry scan     --migration finance-to-finance-2026
+s3bucketferry migrate  --migration finance-to-finance-2026 --dry-run
+s3bucketferry migrate  --migration finance-to-finance-2026 --workers 4
+s3bucketferry verify   --migration finance-to-finance-2026
+s3bucketferry cutover  --migration finance-to-finance-2026
+```
+
+| Command | Does |
+|---|---|
+| `migration list` | Saved migrations, with the last job of each |
+| `migration show NAME` | One migration, its last job and the next commands |
+| `migration add --name NAME --src P:B --dst P:B [--note TEXT] [--replace]` | Save a pair without the wizard (for scripts) |
+| `migration remove NAME` | Forget a pair (buckets, jobs and reports are not touched) |
+| `bucket check P:BUCKET` | Whether a bucket exists |
+| `bucket create P:BUCKET` | Create a bucket (the key must be allowed to) |
+
+### 9.2 Scan
 
 ```text
 $ s3bucketferry scan --src source-s3:invoices
@@ -1310,7 +1480,7 @@ size    : 3.46 MiB (3630000 bytes)
 job id  : 1
 ```
 
-### 9.2 Dry run
+### 9.3 Dry run
 
 ```bash
 s3bucketferry migrate --src source-s3:invoices --dst target-s3:invoices --dry-run
@@ -1331,7 +1501,7 @@ DRY RUN PLAN - nothing was changed
 full list: /home/ferry/.config/s3bucketferry/reports/000002-dry-run-plan.csv
 ```
 
-### 9.3 First copy and incremental passes
+### 9.4 First copy and incremental passes
 
 ```bash
 s3bucketferry migrate --src source-s3:invoices --dst target-s3:invoices --metadata
@@ -1381,7 +1551,7 @@ If a run stops (Ctrl+C) or fails part-way, `s3bucketferry resume <job id>`
 continues it with the same settings; `--full` checks the whole source again.
 See section 10, "Stop and resume".
 
-### 9.4 Verify
+### 9.5 Verify
 
 ```text
 $ s3bucketferry verify --src source-s3:invoices --dst target-s3:invoices
@@ -1397,7 +1567,7 @@ RESULT: source and target match
 `--download` compares full contents; `--one-way` ignores extra objects on the
 target.
 
-### 9.5 Cutover
+### 9.6 Cutover
 
 Stop writes to the source, preview, then run:
 
@@ -1433,7 +1603,7 @@ $ cd handover && sha256sum -c *.sha256
 `s3bucketferry certificate --src ... --dst ...` issues a certificate without
 copying anything, for example for a migration done another way.
 
-### 9.6 History and reports
+### 9.7 History and reports
 
 ```text
 $ s3bucketferry jobs
@@ -1454,6 +1624,49 @@ ID  TYPE         STATUS     STARTED           DURATION  SOURCE              TARG
 
 Exit codes: `0` success, `1` errors or differences, `2` usage error, `130`
 interrupted.
+
+### 9.8 Batch: several bucket pairs at once
+
+```bash
+s3bucketferry batch run --all --parallel 3 --dry-run
+s3bucketferry batch run --migrations finance,logs,photos --parallel 2 --workers 2
+s3bucketferry batch run --migrations finance,logs,photos --task verify
+s3bucketferry batch run --file pairs.txt --task scan
+```
+
+`--migrations` takes saved migrations, `--all` takes every one, and `--file`
+reads a list: one saved migration name, or a source and a target location,
+per line, with `#` for comments:
+
+```text
+# night run
+finance
+logs
+source:photos target:photos-2026
+```
+
+`--task` is `scan`, `migrate` (the default), `verify`, `cutover` or
+`certificate`; `--parallel` is how many pairs run at a time (default 2, at
+most 32). Every other option is given to the task for every pair, and is
+checked before anything starts. Each pair is its own job; the batch prints a
+line as each one starts and finishes, then a summary:
+
+```text
+batch 2: migrate, succeeded, 3 at a time, started 2026-12-03 11:43, 1s
+options: --workers 2
+pairs  : 3 succeeded
+
+#  MIGRATION                   SOURCE          TARGET                  STATUS     JOB  RESULT
+1  finance-to-finance-archive  source:finance  target:finance-archive  succeeded  5    20 copied, 205.08 KiB, 0 failed; check: 20 match, ...
+2  logs                        source:logs     target:logs-copy        succeeded  6    20 copied, 205.08 KiB, 0 failed; check: 20 match, ...
+3  photos-to-archive           source:photos   target:archive          succeeded  7    20 copied, 205.08 KiB, 0 failed; check: 20 match, ...
+```
+
+A pair that fails does not stop the others. The exit code is `0` only if
+every pair succeeded. Ctrl+C stops the batch: no new pairs start, and running
+ones are asked to stop (press Ctrl+C again to force). `batch list` shows past
+batches; `batch show ID` shows one again. The output of each pair is in
+`logs/batch-<batch>-<pair>.log`, and its job in `jobs`.
 
 ## 10. Progress, failures and results
 
@@ -1600,9 +1813,9 @@ works.
 
 | Access | Can do |
 |---|---|
-| read-only | View the dashboard, activity, jobs, reports, certificates, connection profiles and help |
-| read-write | Also start and stop tasks, and test profiles |
-| full | Also add, edit and remove profiles, and manage notifications and users |
+| read-only | View the dashboard, activity, jobs, reports, certificates, connection profiles, saved migrations, batches and help |
+| read-write | Also start and stop tasks and batches, test profiles, and run the setup wizard with saved profiles (save and remove migrations) |
+| full | Also add, edit and remove profiles (in the wizard too), create buckets, and manage notifications and users |
 
 - **Add a user:** a name, an access level, and an initial password (leave it
   empty to generate one; it is shown once). The user must choose a new password
@@ -1763,7 +1976,7 @@ sudo systemctl status s3bucketferry-ui --no-pager      # active (running)
 ```
 
 Then log in to the web interface: your jobs, profiles and users are all there.
-A dry run (section 8.2) is a quick way to confirm everything works.
+A dry run (section 8.4) is a quick way to confirm everything works.
 
 ### 13.5 Roll back
 
@@ -1809,6 +2022,16 @@ Go back to the previous install? [Y/n] y
 To change how the web interface service runs (HTTP or HTTPS, the port, the
 certificate), use `sudo s3bucketferry service setup` (section 6). The upgrade
 leaves those settings as they are.
+
+### Upgrading to 0.5.0
+
+`sudo s3bucketferry upgrade` is all you need (from 0.3.10 or later; from
+0.3.9 or earlier, also do the two steps in "Upgrading to 0.3.10" below,
+once). It restarts the web interface, so the **Setup wizard**, **Saved
+migrations** and **Batch** menus appear at once. Profiles, jobs and
+certificates are kept as they are; there are no saved migrations until you
+run the wizard (or `migration add`) for your bucket pairs. Existing commands
+with `--src` and `--dst` work as before.
 
 ### Upgrading to 0.4.0
 
@@ -2048,6 +2271,8 @@ share the history only when they use the same folder.
 | `logs/` | rclone logs and failed-object lists |
 | `reports/` | Check reports, dry-run plans and bucket manifests |
 | `certificates/` | Certificates (HTML, text, JSON) and their `.sha256` files |
+| `migrations.json` | Saved migrations: a name with a source and a target location (no keys) |
+| `batches/` | One record per batch: its pairs, their status, jobs and results; each pair's output is in `logs/batch-<batch>-<pair>.log` |
 | `ui-runs/`, `ui-runs.json` | Output of tasks started from the web interface |
 | `audit.log` | One line per action: logins, failed logins, user and profile changes, tasks started, and every command run |
 
@@ -2093,6 +2318,12 @@ versioning, lifecycle rules, bucket policies and Object Lock defaults.
 | `InvalidAccessKeyId` or `SignatureDoesNotMatch` | Wrong key, or a space or quote pasted with it | Check the values in your keys file. The next task uses the new values; check its first line says the variable "changed". |
 | Error mentioning the region, or `AuthorizationHeaderMalformed` | The storage expects a specific region | Set the profile's region to the one your administrators gave you. |
 | `AccessDenied` | The key lacks a permission | See the permissions in section 2. For bucket creation, create the target bucket first and tick **Target bucket already exists**. |
+| Setup wizard: **The keys for X are not set yet** | The profile's key variables are not in the keys file (or the variable names differ from the file's, such as a typo) | Add the lines it shows to the keys file it names, with the real values, and select **Try again**. No restart is needed. On the command line, the wizard waits while you add them. |
+| `Could not create the bucket: AccessDenied` ... `not allowed to create buckets` | The key may not create buckets. On Garage no key may by default; on Versity a `user` role can't | Garage: `garage key allow --create-bucket <key id>`, or `garage bucket create <name>` and `garage bucket allow --read --write --owner <name> --key <key id>`. Versity: give the user the admin or userplus role. Or create the bucket on the storage and choose it from the list. |
+| `a migration named X already exists` | The name is taken | Choose another name, or tick **Replace** (`--replace` on the command line). |
+| Batch: `X is the target of two pairs in this batch` | Two saved migrations write to the same target bucket | Run them in separate batches, one after the other. |
+| Batch: `option not accepted by verify` (or another step) | An option of another step was given, for example `--workers` to verify | Remove it. In the web interface, options that don't apply are ignored. |
+| Batch: a pair **failed** | That pair's job failed; the others carried on | Open its job, or its **output** on the batch page (`logs/batch-<batch>-<pair>.log`). Fix the cause and select **Run the same batch again**. |
 | `Could not list the buckets: AccessDenied` under a profile in a task form | The key may not list buckets (normal for a key limited to one bucket) | Type the bucket name; the task can still use the bucket. |
 | `Could not list the buckets` with another message | The profile can't connect: the message and its hint name the cause (keys, certificate, region) | Fix the profile, then choose it again; or select **Test** on the profiles page. |
 | `didn't find section in config file ("<name>")` | The profile names an rclone remote that doesn't exist in the settings file of the user running the task | Check the name (`sudo -u ferry /opt/s3bucketferry/rclone listremotes`). For the web interface, create the remote as the service user (section 5, "Use an existing rclone remote"). |
@@ -2141,6 +2372,9 @@ first, such as host names or bucket names you don't want to publish.
 | Bucket | A top-level container of objects, like a drive or share. |
 | Prefix | The "folder" part of an object's name. In `2026/01/IMG_0001.jpg` the prefix is `2026/01/`. |
 | Endpoint | The web address of an S3 storage system. |
+| Saved migration | A named pair of a source bucket and a target bucket, set up with the setup wizard. Every task can use it (`--migration NAME`). |
+| Setup wizard | The step-by-step setup of a saved migration: profiles, connection tests, buckets and a name (section 8.1 and 9.1). |
+| Batch | One step run for several saved migrations, a few at a time, with a summary (sections 8.13 and 9.8). |
 | Access key, secret key | The user name and password S3 applications use. |
 | Region | A location name some storage systems use for buckets, such as `us-east-1`. |
 | Source, target | The storage you copy from, and the storage you copy to. |
