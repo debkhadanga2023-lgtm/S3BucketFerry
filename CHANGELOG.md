@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.1 - 2026-12-04
+
+**Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do.
+
+- Code-quality fixes found by the linter (an unchecked error in a test, and
+  one condition simplified). No change in behaviour; everything in 0.6.0
+  below applies.
+
 ## 0.6.0 - 2026-12-04
 
 **Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do; existing

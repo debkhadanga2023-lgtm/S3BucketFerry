@@ -1,6 +1,6 @@
 # S3BucketFerry User Guide
 
-Version 0.6.0
+Version 0.6.1
 
 S3BucketFerry ("S3 Bucket Ferry") copies buckets from one S3-compatible storage
 system to another, checks every object, and issues a migration certificate at
