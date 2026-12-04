@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.6.0 - 2026-12-04
+
+**Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do; existing
+saved migrations show "not tested" until their connections are tested.
+
+- **Completed migrations.** When a cutover's certificate PASSED, the saved
+  migration of that source and target is marked **Completed**, with the date
+  and its certificate. Its steps (scan, migrate, verify, cutover, certificate)
+  are then locked: on Saved migrations (no step buttons, can't be ticked), in
+  the task forms, on the command line (by `--migration NAME` and by
+  `--src`/`--dst` naming the same pair) and in batches (`batch run --all`
+  skips completed ones). Cleanup is still allowed. To run a pair again,
+  `migration reopen NAME` or **Reopen** (full access); the earlier
+  certificate is kept. The certificate names the migration it completed.
+- **Connection status of saved migrations.** The wizard and `migration add`
+  test both buckets when they save a pair (`--no-test` skips it);
+  `migration test NAME | --all` and **Test all connections** test them again.
+  The result (OK, or failed with the reason) shows on Saved migrations and in
+  `migration list`.
+- **Cleanup** no longer shows the migration step tabs, and says plainly what
+  it does: it lists or removes **incomplete multipart uploads on the target
+  bucket** only, older than the age given; it never touches completed objects
+  or the source.
+- **Object list with every certificate:** `NNNNNN.objects.csv.gz`, a gzipped
+  CSV of every object on either side (`path, source_size, source_md5,
+  target_size, target_md5, status`). It is written from the bucket listings
+  the certificate already makes, so it adds no requests to the storage. It is
+  in the certificate's `.sha256` file and in the job's downloads.
+- **Audit and error logs.** New `error.log` with failed commands, failed
+  logins, error messages shown in the web interface and server errors. New
+  page **History > Audit and error logs** (full access): the audit log
+  (commands, logins, failed logins, logouts and other web events) and the
+  error log, with filters and downloads. Command line: `logs audit|errors
+  [--since 24h] [--grep TEXT] [--failed]`. Both logs rotate after 7 days or
+  100 MB, gzipped; the 4 newest rotated files are kept.
+- User guide sections 7, 8.2, 8.7 (how a pass knows what is already copied),
+  8.11, 8.12, 9.1, 9.6, 11 and 14, and the in-app help updated.
+
 ## 0.5.0 - 2026-12-03
 
 **Upgrading:** `sudo s3bucketferry upgrade` (from 0.3.10 or later). Nothing

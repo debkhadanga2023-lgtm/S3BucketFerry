@@ -1,6 +1,6 @@
 # S3BucketFerry User Guide
 
-Version 0.5.0
+Version 0.6.0
 
 S3BucketFerry ("S3 Bucket Ferry") copies buckets from one S3-compatible storage
 system to another, checks every object, and issues a migration certificate at
@@ -1079,8 +1079,8 @@ any Linux or Windows account with the same name.
 | Menu | Pages |
 |---|---|
 | **Overview** | **Dashboard**: profile count, running tasks, job count, latest certificate, recent tasks and jobs. |
-| **Migration** | **Setup wizard**: set up a bucket pair step by step. **Saved migrations**: your bucket pairs, with a link to every step. **Scan**, **Migrate**, **Verify**, **Cutover**, **Certificate**: one page per task. **Batch**: one step for several bucket pairs at once. **Cleanup**. |
-| **History** | **Activity**: every task started from the web interface, with its live output. **Jobs and reports**: every job, including those started from the command line. **Certificates**. |
+| **Migration** | **Setup wizard**: set up a bucket pair step by step. **Saved migrations**: your bucket pairs, with a link to every step. **Scan**, **Migrate**, **Verify**, **Cutover**, **Certificate**: one page per task. **Batch**: one step for several bucket pairs at once. **Cleanup**: remove incomplete multipart uploads from a target bucket. |
+| **History** | **Activity**: every task started from the web interface, with its live output. **Jobs and reports**: every job, including those started from the command line. **Certificates**. **Audit and error logs** (full access). |
 | **Settings** | **Connection profiles**, **Notifications**, **Users and access**, **My account**. |
 | **Support** | **Help**: a short reference for every page. **User guide**: this guide, with all its screenshots, in a new browser tab. |
 
@@ -1208,6 +1208,25 @@ A saved migration holds only the two locations and a name, never keys. It is
 kept in `migrations.json` in the state folder (section 14), and the command
 line uses the same pairs (`--migration NAME`, section 9).
 
+**Connection.** Every saved migration shows whether both of its buckets could
+be reached the last time they were tested: **OK**, **failed** with the reason
+(for example "target: the bucket does not exist" or an access error), or
+**not tested**. The wizard tests a pair when it saves it; **Test all
+connections** tests every pair again (with the keys the web interface holds).
+
+**Completed.** When a cutover's certificate **PASSED**, the saved migration of
+that source and target is marked **Completed**, with the date and a link to
+the certificate. Its steps are locked from then on: the step buttons are
+gone, it can't be ticked for a batch, it is not offered in the task forms'
+**Saved migration** list, and a Scan, Migrate, Verify, Cutover or Certificate
+of the same source and target is refused, in the web interface, on the
+command line and in batches. Cleanup is still allowed. If new data arrives on
+the source and the pair must run again, a user with full access selects
+**Reopen**; the earlier jobs and certificate are kept. A cutover whose
+certificate FAILED does not complete the migration.
+
+![Saved migrations: a failed connection test, and a completed migration with its certificate](images/53-migrations-completed.png)
+
 ### 8.3 Scan the source
 
 **Migration > Scan**. Choose the source profile. The page then lists the
@@ -1310,6 +1329,17 @@ what is new or changed:
 
 ![An incremental pass: 21 objects copied, 643 already up to date](images/19b-incremental-output.png)
 
+**How a pass knows what is already done.** There is no separate database of
+copied objects. Each pass lists both buckets (with `--fast-list`, a few
+thousand objects per request) and compares every path by size and checksum
+(the S3 ETag, which is the MD5 for objects uploaded in one piece), so the
+target bucket itself is the record of what has arrived. This is deliberate:
+it stays correct when objects change on the source, when someone else writes
+to the target, or when a job was stopped halfway, which a separate record
+could miss. The listings are the only cost of an "up to date" object; no data
+is read again. For buckets with millions of objects, see section 10 (Very
+large buckets).
+
 ### 8.8 Verify (optional)
 
 **Migration > Verify** compares both buckets object by object without copying
@@ -1360,17 +1390,41 @@ print or send it:
 
 It records both buckets' object counts and sizes, how many objects were
 verified by MD5 checksum and how many by size only, any problems, and SHA-256
-digests of both bucket listings. Each certificate comes with a `.sha256` file:
-`sha256sum -c` on it (Linux) proves the certificate and its evidence files
-haven't been changed since. The certificate states what it doesn't cover, such
+digests of both bucket listings.
+
+Every certificate comes with an **object list**, `NNNNNN.objects.csv.gz`: a
+gzipped CSV with one row for every object found on either side, with the
+columns `path, source_size, source_md5, target_size, target_md5, status`. The
+status is `verified-md5` (same size and MD5), `verified-size` (same size, no
+comparable MD5, typically multipart uploads), `size-differs`,
+`checksum-differs`, `missing-on-target` or `extra-on-target`. It is written
+from the two bucket listings the certificate already makes, so it costs no
+extra requests to either storage and doesn't slow the migration; a list of a
+million objects is typically some tens of MB compressed (an estimate; it
+depends on the path lengths). Download it from the certificate's job page;
+it opens in a spreadsheet after unzipping (`gunzip`, or 7-Zip on Windows).
+
+Each certificate comes with a `.sha256` file:
+`sha256sum -c` on it (Linux) proves the certificate and its evidence files,
+including the object list, haven't been changed since. The certificate states what it doesn't cover, such
 as older object versions and bucket settings.
 
 ### 8.12 Cleanup (optional)
 
-Large objects are uploaded in parts. If an upload is interrupted, its parts can
-stay on the bucket and use space without being visible as objects. **Cleanup**
-lists these unfinished uploads. Untick **Only list** to remove those older than
-the age you give (default 24 hours). Cleanup never touches complete objects.
+Cleanup is housekeeping for the **target (destination) bucket**, separate
+from the migration steps (so its page has no step tabs). It deals with one
+thing only: **incomplete multipart uploads**.
+
+Large objects are uploaded in parts. If an upload is interrupted (a stopped
+migration, a lost connection, a restart), its parts can stay on the bucket
+and use space without being visible as objects. **Cleanup** lists these
+unfinished uploads. Untick **Only list** to remove those older than the age
+you give (default 24 hours), so an upload still in progress is left alone.
+
+Cleanup never deletes, changes or reads completed objects, and never touches
+the source bucket.
+
+![The Cleanup page and what it cleans](images/54-cleanup.png)
 
 ### 8.13 Batch: several bucket pairs at once
 
@@ -1463,9 +1517,11 @@ s3bucketferry cutover  --migration finance-to-finance-2026
 
 | Command | Does |
 |---|---|
-| `migration list` | Saved migrations, with the last job of each |
-| `migration show NAME` | One migration, its last job and the next commands |
-| `migration add --name NAME --src P:B --dst P:B [--note TEXT] [--replace]` | Save a pair without the wizard (for scripts) |
+| `migration list` | Saved migrations: status (open or COMPLETED), last connection test, last job |
+| `migration show NAME` | One migration, its connection, last job and the next commands |
+| `migration add --name NAME --src P:B --dst P:B [--note TEXT] [--replace] [--no-test]` | Save a pair without the wizard (for scripts); tests both buckets unless `--no-test` |
+| `migration test NAME... \| --all [--json]` | Check that both buckets of each pair can be reached and exist, and record the result |
+| `migration reopen NAME` | Reopen a completed migration so its steps can run again |
 | `migration remove NAME` | Forget a pair (buckets, jobs and reports are not touched) |
 | `bucket check P:BUCKET` | Whether a bucket exists |
 | `bucket create P:BUCKET` | Create a bucket (the key must be allowed to) |
@@ -1602,6 +1658,26 @@ $ cd handover && sha256sum -c *.sha256
 
 `s3bucketferry certificate --src ... --dst ...` issues a certificate without
 copying anything, for example for a migration done another way.
+
+Every certificate also writes the object list `NNNNNN.objects.csv.gz` (every
+object with its sizes, MD5s and result; section 8.11), listed in the
+`.sha256` file with the other evidence.
+
+When the certificate of a cutover PASSED, the saved migration of that source
+and target is marked completed and its steps are locked:
+
+```text
+MIGRATION CERTIFICATE S3BF-000003-CA08F7250984: PASSED
+saved migration "fin" is now COMPLETED; its steps are locked (reopen with: s3bucketferry migration reopen fin)
+
+$ s3bucketferry migrate --migration fin
+error: the migration "fin" was completed on 2026-12-04 10:51 (certificate job 3, certificate S3BF-000003-CA08F7250984), so its steps are locked.
+To run it again, for example after new data arrived on the source, reopen it first: s3bucketferry migration reopen fin
+```
+
+The same lock applies to `--src`/`--dst` naming that source and target, and to
+batches (`batch run --all` skips completed migrations). A plain `scan --src`
+of the source is still allowed, for example to plan a new target.
 
 ### 9.7 History and reports
 
@@ -1834,6 +1910,41 @@ If every administrator is locked out, on the server run:
 s3bucketferry user list
 s3bucketferry user reset-password --name s3admin   # prints a temporary password
 s3bucketferry user unlock --name s3admin           # unlock without changing the password
+```
+
+### Audit and error logs
+
+**History > Audit and error logs** (full access) shows two logs, newest entry
+first:
+
+- **Audit log**: every command run (from the command line, the web interface
+  and batches) and every web interface event: **logins, failed logins and
+  logouts**, users, profiles and migrations added, changed or removed, tasks
+  started, connection tests, files downloaded. Filter it to **Logins and
+  logouts** or **Web interface events**, or to failures only.
+- **Error log**: everything that went wrong: commands that failed (with the
+  error), failed logins, error messages shown to a user in the web interface,
+  and server errors.
+
+Both can be filtered by text (a user, a bucket, a command) and period, and
+downloaded as files (one JSON record per line).
+
+![The error log](images/55-logs-errors.png)
+
+The logs are `audit.log` and `error.log` in the state folder (section 14).
+Each is **rotated** when it grows past **100 MB** or its oldest entry is more
+than **7 days** old: it is gzipped to `audit-YYYYMMDD-HHMMSS.log.gz` (or
+`error-...`) and only the **4 newest** rotated files are kept, so the logs
+stay small (at most about 5 × 100 MB each, usually far less). The page and
+`logs` read the rotated files too. Access keys are never written to either log.
+
+On the command line:
+
+```bash
+s3bucketferry logs audit --since 24h            # the audit log of the last day
+s3bucketferry logs audit --grep login           # logins, failed logins, logouts
+s3bucketferry logs errors --limit 20            # the 20 newest errors
+s3bucketferry logs errors --json > errors.json
 ```
 
 ## 12. Notifications
@@ -2270,11 +2381,13 @@ share the history only when they use the same folder.
 | `jobs/` | One record per job, and the live status of running jobs |
 | `logs/` | rclone logs and failed-object lists |
 | `reports/` | Check reports, dry-run plans and bucket manifests |
-| `certificates/` | Certificates (HTML, text, JSON) and their `.sha256` files |
-| `migrations.json` | Saved migrations: a name with a source and a target location (no keys) |
+| `certificates/` | Certificates (HTML, text, JSON) and their `.sha256` files; the object list of each is `reports/NNNNNN.objects.csv.gz` |
+| `migrations.json` | Saved migrations: a name with a source and a target location (no keys), the last connection test and, once completed, the certificate |
 | `batches/` | One record per batch: its pairs, their status, jobs and results; each pair's output is in `logs/batch-<batch>-<pair>.log` |
 | `ui-runs/`, `ui-runs.json` | Output of tasks started from the web interface |
-| `audit.log` | One line per action: logins, failed logins, user and profile changes, tasks started, and every command run |
+| `audit.log` | One line per action: logins, failed logins, logouts, user and profile changes, tasks started, and every command run |
+| `error.log` | One line per error: failed commands, failed logins, errors shown in the web interface, server errors |
+| `audit-*.log.gz`, `error-*.log.gz` | Rotated logs (after 7 days or 100 MB; the 4 newest are kept) |
 
 Back up this folder to keep the history and certificates. Restrict access to
 it: it holds the password hashes and the job history.
