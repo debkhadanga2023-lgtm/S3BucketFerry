@@ -1,6 +1,6 @@
 # S3BucketFerry User Guide
 
-Version 0.7.0
+Version 0.7.1
 
 S3BucketFerry ("S3 Bucket Ferry") copies buckets from one S3-compatible storage
 system to another, checks every object, and issues a migration certificate at
@@ -1408,7 +1408,9 @@ only, any problems (with the first problem objects listed), and SHA-256
 digests of both bucket listings. It ends with what it does not cover and how
 to check it. A sample is in the repository: `docs/samples/sample-certificate.pdf`.
 
-From 0.7.0 a certificate is issued as a PDF only; the HTML, text and JSON
+A certificate's job page shows no copy-engine (rclone) details from 0.7.1;
+they are in the audit log (section 11) and in the job record inside **All
+files**. From 0.7.0 a certificate is issued as a PDF only; the HTML, text and JSON
 files are no longer written. For a certificate issued by an earlier version,
 **Certificate (PDF)** makes the PDF from the recorded result when you
 download it (that PDF is not listed in the old certificate's `.sha256`
@@ -1942,7 +1944,10 @@ first:
   and batches) and every web interface event: **logins, failed logins and
   logouts**, users, profiles and migrations added, changed or removed, tasks
   started, connection tests, files downloaded. Filter it to **Logins and
-  logouts** or **Web interface events**, or to failures only.
+  logouts** or **Web interface events**, or to failures only. For every
+  certificate it also records a `certificate-engine` entry with the copy
+  engine's details (rclone version, the check's exit code and the exact
+  commands), which the certificate and its page don't show.
 - **Error log**: everything that went wrong: commands that failed (with the
   error), failed logins, error messages shown to a user in the web interface,
   and server errors.

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.1 - 2026-12-07
+
+**Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do.
+
+- A certificate's job page no longer shows the copy-engine details (rclone
+  exit code, rclone version, rclone commands), for old and new certificates.
+  "tool version" there shows the Ferry name.
+- Instead, each new certificate writes a `certificate-engine` entry to the
+  audit log (History > Audit and error logs; `s3bucketferry logs audit --grep
+  certificate-engine`) with the rclone version, the check's exit code and the
+  exact commands. The job record in **All files** keeps them too.
+
 ## 0.7.0 - 2026-12-07
 
 **Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do: the command,
