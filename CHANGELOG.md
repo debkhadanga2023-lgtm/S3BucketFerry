@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.7.0 - 2026-12-07
+
+**Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do: the command,
+service, packages and repository keep the name `s3bucketferry`.
+
+- **New name in the web interface: Ferry**, with the tagline "Migrates S3
+  objects" (menu, login page, page titles, help). Certificates carry it too.
+  Only the branding changed; commands, file names and the upgrade are as before.
+- **Certificates are issued as a PDF** (A4), made by the tool itself with no
+  extra software. The HTML, text and JSON certificate files are no longer
+  written. The PDF shows the result, the four key figures, every detail with
+  the SHA-256 digests, the first problem objects, what the certificate does not
+  cover and how to check it. The same certificate always gives the same PDF.
+  Sample: `docs/samples/sample-certificate.pdf`.
+- **No rclone details on the certificate:** no rclone version, and the
+  verification method and reasons describe "the object check". This applies
+  to PDFs made for older certificates too.
+- **Downloads of a certificate** (Certificates page and job page) are now:
+  Certificate (PDF), Object list (.csv.gz), SHA-256 digests (.sha256) and All
+  files (.tar.gz). The job report buttons (HTML, CSV, JSON, text) are no longer
+  shown for certificate jobs. **All files** now includes both bucket listings,
+  so `sha256sum -c` works inside the unpacked archive.
+- Certificates issued before 0.7.0: **Certificate (PDF)** makes the PDF from
+  the recorded result when downloaded; their HTML, text and JSON files remain
+  on the server and in All files.
+- The `.sha256` file lists the PDF, the object list, both bucket listings and
+  the check report.
+- User guide (introduction, sections 8.11, 9.6 and 14), in-app help, README
+  and FEATURES updated.
+
 ## 0.6.1 - 2026-12-04
 
 **Upgrading:** `sudo s3bucketferry upgrade`. Nothing else to do.

@@ -1,6 +1,6 @@
 # S3BucketFerry User Guide
 
-Version 0.6.1
+Version 0.7.0
 
 S3BucketFerry ("S3 Bucket Ferry") copies buckets from one S3-compatible storage
 system to another, checks every object, and issues a migration certificate at
@@ -40,6 +40,13 @@ except for the **User guide** link added in 0.3.3. Since 0.3.4 the web interface
 uses HTTPS (section 6), and since 0.3.5 `service setup` sets up its service. The profiles page gained **Edit** and a reminder about key variable names in 0.3.9, the task forms their bucket lists in 0.4.1, and the numbered step tabs, **Next step** and **Running now** came in 0.4.2: older screenshots show the task tabs without numbers. Your names, numbers and dates will differ.
 
 This guide is also built into the web interface: **Support > User guide**.
+
+**The name Ferry.** From 0.7.0 the web interface and the certificates carry
+the product name **Ferry**, with the tagline "Migrates S3 objects". Nothing
+else changed: the command is still `s3bucketferry`, as are the service, the
+packages, the state folder and the GitHub repository, so every command in
+this guide, `upgrade` included, works as before. Screenshots made before
+0.7.0 show the old name "S3 Bucket Ferry" in the menu.
 
 ---
 
@@ -1383,14 +1390,30 @@ the migration certificate:
 
 ### 8.11 The migration certificate
 
-**History > Certificates** lists every certificate. Open the HTML file to read,
-print or send it:
+**History > Certificates** lists every certificate. Each one, and the
+certificate's job page, offers four downloads:
 
-![A migration certificate](images/32-certificate.png)
+| Download | What it is |
+|---|---|
+| **Certificate (PDF)** | The certificate, ready to read, print or send (A4). |
+| **Object list (.csv.gz)** | Every object, with its size and MD5 on each side and the result (below). |
+| **SHA-256 digests (.sha256)** | Digests of the PDF and its evidence files, to show none has changed. |
+| **All files (.tar.gz)** | Everything in one archive: the PDF, the object list, the `.sha256` file, both bucket listings and the check report. `sha256sum -c` works inside it. |
 
-It records both buckets' object counts and sizes, how many objects were
-verified by MD5 checksum and how many by size only, any problems, and SHA-256
-digests of both bucket listings.
+![A migration certificate (first page)](images/32-certificate.png)
+
+The certificate shows PASSED or FAILED, both buckets' object counts and
+sizes, how many objects were verified by MD5 checksum and how many by size
+only, any problems (with the first problem objects listed), and SHA-256
+digests of both bucket listings. It ends with what it does not cover and how
+to check it. A sample is in the repository: `docs/samples/sample-certificate.pdf`.
+
+From 0.7.0 a certificate is issued as a PDF only; the HTML, text and JSON
+files are no longer written. For a certificate issued by an earlier version,
+**Certificate (PDF)** makes the PDF from the recorded result when you
+download it (that PDF is not listed in the old certificate's `.sha256`
+file; its HTML, text and JSON files stay on the server and in **All
+files**).
 
 Every certificate comes with an **object list**, `NNNNNN.objects.csv.gz`: a
 gzipped CSV with one row for every object found on either side, with the
@@ -1404,8 +1427,9 @@ million objects is typically some tens of MB compressed (an estimate; it
 depends on the path lengths). Download it from the certificate's job page;
 it opens in a spreadsheet after unzipping (`gunzip`, or 7-Zip on Windows).
 
-Each certificate comes with a `.sha256` file:
-`sha256sum -c` on it (Linux) proves the certificate and its evidence files,
+Each certificate comes with a `.sha256` file: `sha256sum -c` on it (Linux),
+in a folder holding the files it lists (for example the unpacked **All
+files** archive), proves the certificate PDF and its evidence files,
 including the object list, haven't been changed since. The certificate states what it doesn't cover, such
 as older object versions and bucket settings.
 
@@ -1635,12 +1659,10 @@ s3bucketferry cutover --src source-s3:invoices --dst target-s3:invoices --metada
 ```text
 MIGRATION CERTIFICATE S3BF-000008-B47040BFD4A5: PASSED
 files:
-   /home/ferry/.config/s3bucketferry/certificates/000008-certificate.html
-   ...
-   handover/000008-certificate.html
-   handover/000008-certificate.sha256
-   handover/000008.source.manifest.tsv
-   handover/000008.target.manifest.tsv
+   /home/ferry/.config/s3bucketferry/certificates/000008-certificate.pdf
+   /home/ferry/.config/s3bucketferry/reports/000008.objects.csv.gz
+   /home/ferry/.config/s3bucketferry/certificates/000008-certificate.sha256
+copied with the bucket listings and check report to handover
 ```
 
 `--out-dir` copies the certificate and its evidence into a folder you can hand
@@ -1648,9 +1670,8 @@ over. Anyone can check it:
 
 ```text
 $ cd handover && sha256sum -c *.sha256
-000008-certificate.json: OK
-000008-certificate.txt: OK
-000008-certificate.html: OK
+000008-certificate.pdf: OK
+000008.objects.csv.gz: OK
 000008.source.manifest.tsv: OK
 000008.target.manifest.tsv: OK
 000008.check.txt: OK
@@ -2381,7 +2402,7 @@ share the history only when they use the same folder.
 | `jobs/` | One record per job, and the live status of running jobs |
 | `logs/` | rclone logs and failed-object lists |
 | `reports/` | Check reports, dry-run plans and bucket manifests |
-| `certificates/` | Certificates (HTML, text, JSON) and their `.sha256` files; the object list of each is `reports/NNNNNN.objects.csv.gz` |
+| `certificates/` | Certificates (PDF; HTML, text and JSON before 0.7.0) and their `.sha256` files; the object list and bucket listings of each are in `reports/` (`NNNNNN.objects.csv.gz`, `NNNNNN.source.manifest.tsv`, `NNNNNN.target.manifest.tsv`) |
 | `migrations.json` | Saved migrations: a name with a source and a target location (no keys), the last connection test and, once completed, the certificate |
 | `batches/` | One record per batch: its pairs, their status, jobs and results; each pair's output is in `logs/batch-<batch>-<pair>.log` |
 | `ui-runs/`, `ui-runs.json` | Output of tasks started from the web interface |
